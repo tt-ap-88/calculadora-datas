@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de Datas</title>
+<style>
+  :root {
+    --bg: #f3f5f9;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #64707d;
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --border: #d5dbe3;
+    --result-bg: #eef4ff;
+    --error: #b91c1c;
+    --error-bg: #fee2e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111827;
+      --card: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-dark: #60a5fa;
+      --border: #374151;
+      --result-bg: #172554;
+      --error: #fecaca;
+      --error-bg: #7f1d1d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+  }
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  h1 {
+    font-size: 1.5rem;
+    margin: 8px 0 16px;
+    text-align: center;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .tab {
+    flex: 1;
+    padding: 12px 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05);
+  }
+  .card[hidden] { display: none; }
+  .field { margin-bottom: 16px; }
+  label {
+    display: block;
+    font-size: .9rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  input, select {
+    width: 100%;
+    padding: 12px;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: inherit;
+  }
+  input:focus, select:focus, .tab:focus-visible, button:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    outline-offset: 1px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .row .field { margin-bottom: 4px; }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-size: .95rem;
+  }
+  .check input { width: auto; }
+  .check label { margin: 0; font-weight: 400; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.action {
+    flex: 1;
+    min-width: 120px;
+    padding: 13px;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--primary);
+    cursor: pointer;
+    background: var(--primary);
+    color: #fff;
+  }
+  button.action:hover { background: var(--primary-dark); }
+  button.secondary {
+    background: transparent;
+    color: var(--primary);
+  }
+  button.secondary:hover { background: var(--result-bg); }
+  .result {
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 10px;
+    background: var(--result-bg);
+  }
+  .result[hidden] { display: none; }
+  .result.error {
+    background: var(--error-bg);
+    color: var(--error);
+    font-weight: 600;
+  }
+  .big {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: 0 0 2px;
+    word-break: break-word;
+  }
+  .sub { color: var(--muted); margin: 0 0 8px; }
+  .result ul { margin: 8px 0 0; padding-left: 20px; }
+  .result li { margin-bottom: 3px; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: .8rem;
+    margin-top: 16px;
+  }
+  @media (min-width: 560px) {
+    .container { padding: 32px 16px; }
+    h1 { font-size: 1.8rem; }
+    .row.cols-2 { grid-template-columns: 1fr 1fr; }
+    .row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .card { padding: 28px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📅 Calculadora de Datas</h1>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-somar" aria-selected="true" aria-controls="painel-somar">Somar / subtrair</button>
+    <button class="tab" role="tab" id="tab-intervalo" aria-selected="false" aria-controls="painel-intervalo">Tempo entre datas</button>
+  </div>
+
+  <!-- Opção 1: somar ou subtrair -->
+  <section class="card" id="painel-somar" role="tabpanel" aria-labelledby="tab-somar">
+    <form id="form-somar" novalidate>
+      <div class="field">
+        <label for="somar-data">Data inicial</label>
+        <input type="date" id="somar-data" required>
+      </div>
+      <div class="row cols-3">
+        <div class="field">
+          <label for="somar-op">Operação</label>
+          <select id="somar-op">
+            <option value="1">Somar (+)</option>
+            <option value="-1">Subtrair (−)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="somar-qtd">Quantidade</label>
+          <input type="number" id="somar-qtd" inputmode="numeric" min="0" step="1" value="30" required>
+        </div>
+        <div class="field">
+          <label for="somar-unid">Unidade</label>
+          <select id="somar-unid">
+            <option value="dias">Dias</option>
+            <option value="semanas">Semanas</option>
+            <option value="meses">Meses</option>
+            <option value="anos">Anos</option>
+          </select>
+        </div>
+      </div>
+      <div class="buttons" style="margin-top:12px">
+        <button type="submit" class="action">Calcular</button>
+        <button type="button" class="action secondary" id="somar-hoje">Usar hoje</button>
+      </div>
+    </form>
+    <div class="result" id="somar-resultado" hidden aria-live="polite"></div>
+  </section>
+
+  <!-- Opção 2: tempo decorrido -->
+  <section class="card" id="painel-intervalo" role="tabpanel" aria-labelledby="tab-intervalo" hidden>
+    <form id="form-intervalo" novalidate>
+      <div class="row cols-2">
+        <div class="field">
+          <label for="int-inicio">Data inicial</label>
+          <input type="date" id="int-inicio" required>
+        </div>
+        <div class="field">
+          <label for="int-fim">Data final</label>
+          <input type="date" id="int-fim" required>
+        </div>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="int-incluir">
+        <label for="int-incluir">Contar também o dia final (+1 dia)</label>
+      </div>
+      <div class="buttons">
+        <button type="submit" class="action">Calcular</button>
+        <button type="button" class="action secondary" id="int-hoje">Final = hoje</button>
+      </div>
+    </form>
+    <div class="result" id="int-resultado" hidden aria-live="polite"></div>
+  </section>
+
+  <footer>Todo o cálculo é feito no seu navegador; nenhum dado é enviado a servidores.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Utilitários de data (tudo em UTC para evitar problemas de horário de verão) ---------- */
+  var MS_DIA = 86400000;
+
+  function criarData(ano, mes, dia) {
+    var d = new Date(Date.UTC(2000, 0, 1));
+    d.setUTCFullYear(ano, mes, dia); // aceita anos < 100 corretamente
+    return d;
+  }
+
+  function parseISO(str) {
+    var m = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(str || "");
+    if (!m) return null;
+    var d = criarData(+m[1], +m[2] - 1, +m[3]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function hojeISO() {
+    var h = new Date();
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return h.getFullYear() + "-" + p(h.getMonth() + 1) + "-" + p(h.getDate());
+  }
+
+  function diasNoMes(ano, mes) {
+    return criarData(ano, mes + 1, 0).getUTCDate();
+  }
+
+  // Soma meses; se o dia não existir no mês de destino, usa o último dia do mês.
+  function somarMeses(data, n) {
+    var total = data.getUTCMonth() + n;
+    var ano = data.getUTCFullYear() + Math.floor(total / 12);
+    var mes = ((total % 12) + 12) % 12;
+    var dia = Math.min(data.getUTCDate(), diasNoMes(ano, mes));
+    return criarData(ano, mes, dia);
+  }
+
+  function somarDias(data, n) {
+    var d = new Date(data.getTime());
+    d.setUTCDate(d.getUTCDate() + n);
+    return d;
+  }
+
+  function diffDias(a, b) {
+    return Math.round((b.getTime() - a.getTime()) / MS_DIA);
+  }
+
+  function fmtData(d) {
+    var p = function (n, t) { return String(n).padStart(t || 2, "0"); };
+    return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + "/" + p(d.getUTCFullYear(), 4);
+  }
+
+  function diaSemana(d) {
+    var s = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(d);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function dataExtenso(d) {
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
+    }).format(d);
+  }
+
+  function plural(n, s, p) {
+    return n.toLocaleString("pt-BR") + " " + (n === 1 ? s : p);
+  }
+
+  function esc(t) {
+    return String(t).replace(/[&<>]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
+    });
+  }
+
+  function mostrar(el, html, erro) {
+    el.hidden = false;
+    el.className = "result" + (erro ? " error" : "");
+    el.innerHTML = html;
+  }
+
+  /* ---------- Abas ---------- */
+  var abas = [
+    { tab: document.getElementById("tab-somar"), painel: document.getElementById("painel-somar") },
+    { tab: document.getElementById("tab-intervalo"), painel: document.getElementById("painel-intervalo") }
+  ];
+  abas.forEach(function (a) {
+    a.tab.addEventListener("click", function () {
+      abas.forEach(function (b) {
+        var ativa = b === a;
+        b.tab.setAttribute("aria-selected", ativa);
+        b.painel.hidden = !ativa;
+      });
+    });
+  });
+
+  /* ---------- Opção 1: somar / subtrair ---------- */
+  var inData = document.getElementById("somar-data");
+  var inOp = document.getElementById("somar-op");
+  var inQtd = document.getElementById("somar-qtd");
+  var inUnid = document.getElementById("somar-unid");
+  var resSomar = document.getElementById("somar-resultado");
+
+  inData.value = hojeISO();
+
+  document.getElementById("somar-hoje").addEventListener("click", function () {
+    inData.value = hojeISO();
+  });
+
+  document.getElementById("form-somar").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var base = parseISO(inData.value);
+    if (!base) { mostrar(resSomar, "Informe uma data inicial válida.", true); return; }
+
+    var qtd = Number(inQtd.value);
+    if (inQtd.value === "" || !Number.isInteger(qtd) || qtd < 0) {
+      mostrar(resSomar, "Informe uma quantidade inteira, maior ou igual a zero.", true);
+      return;
+    }
+
+    var sinal = Number(inOp.value);
+    var unid = inUnid.value;
+    var n = sinal * qtd;
+    var resultado;
+
+    switch (unid) {
+      case "dias":    resultado = somarDias(base, n); break;
+      case "semanas": resultado = somarDias(base, n * 7); break;
+      case "meses":   resultado = somarMeses(base, n); break;
+      case "anos":    resultado = somarMeses(base, n * 12); break;
+    }
+
+    if (!resultado || isNaN(resultado.getTime()) || resultado.getUTCFullYear() < 1 || resultado.getUTCFullYear() > 9999) {
+      mostrar(resSomar, "O resultado está fora do intervalo de datas suportado (anos 1 a 9999).", true);
+      return;
+    }
+
+    var verbo = sinal > 0 ? "+" : "−";
+    var html =
+      '<p class="big">' + fmtData(resultado) + '</p>' +
+      '<p class="sub">' + esc(diaSemana(resultado)) + ", " + esc(dataExtenso(resultado)) + '</p>' +
+      '<ul>' +
+      '<li>' + fmtData(base) + " (" + esc(diaSemana(base)) + ") " + verbo + " " +
+        esc(plural(qtd, { dias: "dia", semanas: "semana", meses: "mês", anos: "ano" }[unid], unid)) + '</li>' +
+      '<li>Diferença real: ' + esc(plural(Math.abs(diffDias(base, resultado)), "dia", "dias")) + '</li>' +
+      '</ul>';
+    if ((unid === "meses" || unid === "anos") && resultado.getUTCDate() !== base.getUTCDate()) {
+      html += '<p class="sub" style="margin-top:10px">Obs.: o dia ' + base.getUTCDate() +
+              ' não existe no mês de destino; foi usado o último dia do mês.</p>';
+    }
+    mostrar(resSomar, html, false);
+  });
+
+  /* ---------- Opção 2: tempo decorrido ---------- */
+  var inIni = document.getElementById("int-inicio");
+  var inFim = document.getElementById("int-fim");
+  var inIncl = document.getElementById("int-incluir");
+  var resInt = document.getElementById("int-resultado");
+
+  inIni.value = hojeISO();
+  inFim.value = hojeISO();
+
+  document.getElementById("int-hoje").addEventListener("click", function () {
+    inFim.value = hojeISO();
+  });
+
+  function intervaloYMD(a, b) { // a <= b
+    var meses = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
+    if (b.getUTCDate() < a.getUTCDate()) meses--;
+    if (meses < 0) meses = 0;
+    var ancora = somarMeses(a, meses);
+    if (ancora > b) { meses--; ancora = somarMeses(a, meses); }
+    return { anos: Math.floor(meses / 12), meses: meses % 12, mesesTotal: meses, dias: diffDias(ancora, b) };
+  }
+
+  document.getElementById("form-intervalo").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var a = parseISO(inIni.value);
+    var b = parseISO(inFim.value);
+    if (!a || !b) { mostrar(resInt, "Informe as duas datas.", true); return; }
+
+    var invertido = false;
+    if (a > b) { var t = a; a = b; b = t; invertido = true; }
+
+    var incluir = inIncl.checked;
+    var fimEfetivo = incluir ? somarDias(b, 1) : b;
+
+    var totalDias = diffDias(a, fimEfetivo);
+    var ymd = intervaloYMD(a, fimEfetivo);
+    var semanas = Math.floor(totalDias / 7);
+    var diasRest = totalDias % 7;
+
+    var partes = [];
+    if (ymd.anos) partes.push(plural(ymd.anos, "ano", "anos"));
+    if (ymd.meses) partes.push(plural(ymd.meses, "mês", "meses"));
+    if (ymd.dias || !partes.length) partes.push(plural(ymd.dias, "dia", "dias"));
+    var textoYMD = partes.join(", ").replace(/, ([^,]*)$/, " e $1");
+
+    var html =
+      '<p class="big">' + esc(textoYMD) + '</p>' +
+      '<p class="sub">de ' + fmtData(a) + " (" + esc(diaSemana(a)) + ") até " +
+        fmtData(b) + " (" + esc(diaSemana(b)) + ")" + (incluir ? ", incluindo o dia final" : "") + '</p>' +
+      '<ul>' +
+      '<li><strong>Total de dias:</strong> ' + esc(plural(totalDias, "dia", "dias")) + '</li>' +
+      '<li><strong>Em semanas:</strong> ' + esc(plural(semanas, "semana", "semanas")) +
+        (diasRest ? " e " + esc(plural(diasRest, "dia", "dias")) : "") + '</li>' +
+      '<li><strong>Em meses completos:</strong> ' + esc(plural(ymd.mesesTotal, "mês", "meses")) +
+        (ymd.dias ? " e " + esc(plural(ymd.dias, "dia", "dias")) : "") + '</li>' +
+      '</ul>';
+    if (invertido) {
+      html += '<p class="sub" style="margin-top:10px">Obs.: a data inicial era posterior à final; as datas foram invertidas no cálculo.</p>';
+    }
+    mostrar(resInt, html, false);
+  });
+})();
+</script>
+</body>
+</html>
